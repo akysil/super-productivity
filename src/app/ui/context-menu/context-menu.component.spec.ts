@@ -85,6 +85,21 @@ describe('ContextMenuComponent', () => {
     expect(openMenuSpy).toHaveBeenCalled();
   });
 
+  it('opens at the pointer inside a transformed page', async () => {
+    setup(true).and.callThrough();
+    fixture.nativeElement.style.transform = 'translateX(260px)';
+    host
+      .triggerRef()
+      .nativeElement.dispatchEvent(
+        new MouseEvent('contextmenu', { clientX: 300, clientY: 100 }),
+      );
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const panel = document.querySelector('.mat-mdc-menu-panel')!;
+    expect(panel.getBoundingClientRect().left).toBe(300);
+  });
+
   it('does not open the menu on right-click when disabled (#7734)', () => {
     const openMenuSpy = setup(false);
     dispatchRightClick(host.triggerRef().nativeElement);
