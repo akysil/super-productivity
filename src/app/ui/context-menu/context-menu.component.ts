@@ -2,12 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   inject,
   input,
   OnInit,
   viewChild,
 } from '@angular/core';
 import { FocusMonitor, InputModalityDetector } from '@angular/cdk/a11y';
+import { OverlayContainer } from '@angular/cdk/overlay';
+import { DomPortal, DomPortalOutlet } from '@angular/cdk/portal';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatIconButton } from '@angular/material/button';
 import { isTouchActive } from '../../util/input-intent';
@@ -48,10 +51,15 @@ export class ContextMenuComponent implements OnInit {
   private _rightClickEl: HTMLElement | undefined;
   private readonly _focusMonitor = inject(FocusMonitor);
   private readonly _inputModality = inject(InputModalityDetector);
+  private readonly _overlayContainer = inject(OverlayContainer);
+  private readonly _triggerElement =
+    viewChild.required<ElementRef<HTMLElement>>('contextMenuTriggerEl');
+  private _triggerOutlet?: DomPortalOutlet;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this._isDestroyed = true;
+      this._triggerOutlet?.detach();
       window.clearTimeout(this._longPressTimeout);
     });
   }
@@ -164,6 +172,7 @@ export class ContextMenuComponent implements OnInit {
 
   /** Bound to the hidden trigger's `menuClosed`. */
   onMenuClosed(): void {
+    this._triggerOutlet?.detach();
     // Material returns focus to its trigger, which here is a hidden div that
     // cannot take it, so focus fell to <body>. Give it back to the element
     // that opened the menu instead.
@@ -253,6 +262,14 @@ export class ContextMenuComponent implements OnInit {
       x: this.contextMenuPosition.x,
       y: this.contextMenuPosition.y,
     };
+    // A transformed page during navigation makes fixed coordinates relative
+    // to the page. Keep the trigger in the overlay's viewport coordinate space.
+    this._triggerOutlet ??= new DomPortalOutlet(
+      this._overlayContainer.getContainerElement(),
+    );
+    if (!this._triggerOutlet.hasAttached()) {
+      this._triggerOutlet.attach(new DomPortal(this._triggerElement()));
+    }
     contextMenuTriggerEl.openMenu();
     return true;
   }
